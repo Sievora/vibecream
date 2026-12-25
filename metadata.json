@@ -1,0 +1,6 @@
+{
+  "name": "Thornfield Botanicals",
+  "description": "Slow-grown botanical body care formulated from sandalwood heartwood, wild moss extract, and cold-pressed jojoba oil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

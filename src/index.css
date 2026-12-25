@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-alabaster: #eeefe9;
+  --color-alabaster-soft: #f5f5f1;
+  --color-surface-muted: #e2e4dd;
+  --color-ink: #141512;
+  --color-ink-muted: #4b4f46;
+  --color-moss: #256b1c;
+  --color-moss-hover: #1c5415;
+  --color-pine: #114229;
+  --color-sage-tile: #9bc967;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #eeefe9;
+    color: #141512;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+}
+
+/* Smooth organic motion inspired by the hero video reveal */
+@keyframes wordReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ctaExpand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.32) scaleY(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: scaleX(1.03) scaleY(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes heroFadeLift {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes slideInRight {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes modalRise {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-word-reveal {
+  animation: wordReveal 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-cta-expand {
+  animation: ctaExpand 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-lift {
+  animation: heroFadeLift 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-rise {
+  animation: modalRise 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-gentle-float {
+  animation: gentleFloat 6.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-word-reveal,
+  .animate-cta-expand,
+  .animate-hero-lift,
+  .animate-slide-in-right,
+  .animate-modal-rise,
+  .animate-gentle-float {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
