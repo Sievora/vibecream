@@ -1,6 +1,7 @@
-import {useEffect, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {Check, Minus, Plus, ShoppingBag, Trash2, X} from 'lucide-react';
 import {PRODUCTS, type Product} from '../data/thornfield';
+import {ConfettiBurst, type ConfettiOrigin} from './ConfettiBurst';
 import {SafeImage} from './SafeImage';
 
 export interface CartItem {
@@ -43,13 +44,34 @@ export function CollectionsDrawer({
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({});
   const [orderRef, setOrderRef] = useState('');
-  const [checkoutError, setCheckoutError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'name' | 'email' | 'address' | 'city' | 'postal', string>>
+  >({});
+  const [shakingFields, setShakingFields] = useState<
+    Partial<Record<'name' | 'email' | 'address' | 'city' | 'postal', boolean>>
+  >({});
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [burstOrigin, setBurstOrigin] = useState<ConfettiOrigin | null>(null);
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
       setTab(initialTab);
+      setFieldErrors({});
+      setShakingFields({});
+      setIsConfirming(false);
     }
   }, [open, initialTab]);
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current);
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -58,7 +80,7 @@ export function CollectionsDrawer({
     postal: '',
   });
 
-  if (!open) return null;
+  if (!open && !burstOrigin) return null;
 
   const filteredProducts =
     category === 'All' ? PRODUCTS : PRODUCTS.filter((p) => p.category === category);
@@ -69,32 +91,100 @@ export function CollectionsDrawer({
   const total = subtotal + shipping;
   const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
 
+  const clearFieldError = (field: keyof typeof form) => {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = {...prev};
+        delete next[field];
+        return next;
+      });
+    }
+    if (shakingFields[field]) {
+      setShakingFields((prev) => ({...prev, [field]: false}));
+    }
+  };
+
   const handleCheckoutSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (
-      !form.name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
-      !form.address.trim() ||
-      !form.city.trim() ||
-      !form.postal.trim()
-    ) {
-      setCheckoutError('Please complete all delivery fields with a valid email.');
+    if (isConfirming) return;
+
+    const errors: Partial<Record<keyof typeof form, string>> = {};
+    if (!form.name.trim()) errors.name = 'Full name is required.';
+    if (!form.email.trim()) {
+      errors.email = 'Email address is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      errors.email = 'Enter a valid email address.';
+    }
+    if (!form.address.trim()) errors.address = 'Street address is required.';
+    if (!form.city.trim()) errors.city = 'City is required.';
+    if (!form.postal.trim()) errors.postal = 'Postal code is required.';
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setShakingFields({});
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+
+      const nextShake: Partial<Record<keyof typeof form, boolean>> = {};
+      (Object.keys(errors) as Array<keyof typeof form>).forEach((k) => {
+        nextShake[k] = true;
+      });
+      requestAnimationFrame(() => {
+        setShakingFields(nextShake);
+        shakeTimerRef.current = window.setTimeout(() => {
+          setShakingFields({});
+        }, 450);
+      });
+
+      const firstKey = (['name', 'email', 'address', 'city', 'postal'] as const).find(
+        (k) => errors[k],
+      );
+      if (firstKey) {
+        document.getElementById(`chk-${firstKey}`)?.focus();
+      }
       return;
     }
-    setCheckoutError('');
-    const ref = `TF-${Math.floor(1040 + Math.random() * 8900)}`;
+
+    setFieldErrors({});
+    setShakingFields({});
+    setIsConfirming(true);
+
+    const btnRect = confirmBtnRef.current?.getBoundingClientRect();
+    setBurstOrigin({
+      x: btnRect ? btnRect.left + btnRect.width / 2 : window.innerWidth - 260,
+      y: btnRect ? btnRect.top + btnRect.height / 2 : window.innerHeight - 60,
+      id: Date.now(),
+    });
+
+    const ref = `IG-${Math.floor(1040 + Math.random() * 8900)}`;
     setOrderRef(ref);
-    onClearCart();
-    setTab('confirmed');
-    onNotify(`Order ${ref} confirmed.`);
+
+    confirmTimerRef.current = window.setTimeout(() => {
+      onClearCart();
+      setIsConfirming(false);
+      setTab('confirmed');
+      onNotify(`Order ${ref} confirmed.`);
+    }, 480);
   };
+
+  if (!open) {
+    return (
+      <ConfettiBurst origin={burstOrigin} onComplete={() => setBurstOrigin(null)} />
+    );
+  }
+
+  const inputClass = (field: keyof typeof form) =>
+    `h-11 w-full rounded-lg border px-3.5 text-[14px] text-[#141512] transition-colors focus:outline-none ${
+      fieldErrors[field]
+        ? 'border-[#c62828] bg-[#fff8f8] ring-2 ring-[#c62828]/18 focus:border-[#c62828] focus:ring-[#c62828]/25'
+        : 'border-[#141512]/15 bg-white focus:border-[#256b1c]'
+    } ${shakingFields[field] ? 'animate-input-shake' : ''}`;
 
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="Thornfield Collections and Bag"
+      aria-label="iGow Collections and Bag"
     >
       {/* Backdrop */}
       <button
@@ -372,78 +462,122 @@ export function CollectionsDrawer({
               <div className="space-y-3 pt-2">
                 <div>
                   <label htmlFor="chk-name" className="mb-1 block text-[12.5px] font-medium text-[#3a3d36]">
-                    Full name
+                    Full name <span className="text-[#c62828]">*</span>
                   </label>
                   <input
                     id="chk-name"
                     type="text"
+                    required
+                    aria-invalid={Boolean(fieldErrors.name)}
                     value={form.name}
-                    onChange={(e) => setForm({...form, name: e.target.value})}
+                    onChange={(e) => {
+                      setForm({...form, name: e.target.value});
+                      clearFieldError('name');
+                    }}
                     placeholder="Claire Bennett"
-                    className="h-11 w-full rounded-lg border border-[#141512]/15 bg-white px-3.5 text-[14px] text-[#141512] focus:border-[#256b1c] focus:outline-none"
+                    className={inputClass('name')}
                   />
+                  {fieldErrors.name ? (
+                    <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#b42318]">
+                      {fieldErrors.name}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="chk-email" className="mb-1 block text-[12.5px] font-medium text-[#3a3d36]">
-                    Email
+                    Email <span className="text-[#c62828]">*</span>
                   </label>
                   <input
                     id="chk-email"
                     type="email"
+                    required
+                    aria-invalid={Boolean(fieldErrors.email)}
                     value={form.email}
-                    onChange={(e) => setForm({...form, email: e.target.value})}
+                    onChange={(e) => {
+                      setForm({...form, email: e.target.value});
+                      clearFieldError('email');
+                    }}
                     placeholder="claire@example.com"
-                    className="h-11 w-full rounded-lg border border-[#141512]/15 bg-white px-3.5 text-[14px] text-[#141512] focus:border-[#256b1c] focus:outline-none"
+                    className={inputClass('email')}
                   />
+                  {fieldErrors.email ? (
+                    <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#b42318]">
+                      {fieldErrors.email}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="chk-address" className="mb-1 block text-[12.5px] font-medium text-[#3a3d36]">
-                    Street address
+                    Street address <span className="text-[#c62828]">*</span>
                   </label>
                   <input
                     id="chk-address"
                     type="text"
+                    required
+                    aria-invalid={Boolean(fieldErrors.address)}
                     value={form.address}
-                    onChange={(e) => setForm({...form, address: e.target.value})}
+                    onChange={(e) => {
+                      setForm({...form, address: e.target.value});
+                      clearFieldError('address');
+                    }}
                     placeholder="418 NW Alder Street"
-                    className="h-11 w-full rounded-lg border border-[#141512]/15 bg-white px-3.5 text-[14px] text-[#141512] focus:border-[#256b1c] focus:outline-none"
+                    className={inputClass('address')}
                   />
+                  {fieldErrors.address ? (
+                    <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#b42318]">
+                      {fieldErrors.address}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="chk-city" className="mb-1 block text-[12.5px] font-medium text-[#3a3d36]">
-                      City
+                      City <span className="text-[#c62828]">*</span>
                     </label>
                     <input
                       id="chk-city"
                       type="text"
+                      required
+                      aria-invalid={Boolean(fieldErrors.city)}
                       value={form.city}
-                      onChange={(e) => setForm({...form, city: e.target.value})}
+                      onChange={(e) => {
+                        setForm({...form, city: e.target.value});
+                        clearFieldError('city');
+                      }}
                       placeholder="Portland"
-                      className="h-11 w-full rounded-lg border border-[#141512]/15 bg-white px-3.5 text-[14px] text-[#141512] focus:border-[#256b1c] focus:outline-none"
+                      className={inputClass('city')}
                     />
+                    {fieldErrors.city ? (
+                      <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#b42318]">
+                        {fieldErrors.city}
+                      </p>
+                    ) : null}
                   </div>
                   <div>
                     <label htmlFor="chk-postal" className="mb-1 block text-[12.5px] font-medium text-[#3a3d36]">
-                      Postal code
+                      Postal code <span className="text-[#c62828]">*</span>
                     </label>
                     <input
                       id="chk-postal"
                       type="text"
+                      required
+                      aria-invalid={Boolean(fieldErrors.postal)}
                       value={form.postal}
-                      onChange={(e) => setForm({...form, postal: e.target.value})}
+                      onChange={(e) => {
+                        setForm({...form, postal: e.target.value});
+                        clearFieldError('postal');
+                      }}
                       placeholder="97209"
-                      className="h-11 w-full rounded-lg border border-[#141512]/15 bg-white px-3.5 text-[14px] text-[#141512] focus:border-[#256b1c] focus:outline-none"
+                      className={inputClass('postal')}
                     />
+                    {fieldErrors.postal ? (
+                      <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#b42318]">
+                        {fieldErrors.postal}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </div>
-
-              {checkoutError ? (
-                <p role="alert" className="text-[13px] font-medium text-[#9f2c21]">
-                  {checkoutError}
-                </p>
-              ) : null}
             </form>
           ) : null}
 
@@ -507,16 +641,31 @@ export function CollectionsDrawer({
               </button>
             ) : (
               <button
+                ref={confirmBtnRef}
                 type="submit"
                 form="checkout-form"
-                className="mt-4 w-full min-h-[44px] rounded-full bg-[#256b1c] px-6 py-2.5 text-[14px] font-medium text-white transition-colors hover:bg-[#1c5415]"
+                disabled={isConfirming}
+                className={`mt-4 inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-[14px] font-medium text-white transition-all duration-200 ${
+                  isConfirming
+                    ? 'animate-confirm-pulse bg-[#1c5415] shadow-[0_8px_26px_rgba(37,107,28,0.38)]'
+                    : 'bg-[#256b1c] hover:bg-[#1c5415] active:scale-[0.98]'
+                }`}
               >
-                Confirm Order · ${total}
+                {isConfirming ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#9bc967]" />
+                    <span>Order Confirmed!</span>
+                  </>
+                ) : (
+                  <span>Confirm Order · ${total}</span>
+                )}
               </button>
             )}
           </div>
         ) : null}
       </div>
+
+      <ConfettiBurst origin={burstOrigin} onComplete={() => setBurstOrigin(null)} />
     </div>
   );
 }

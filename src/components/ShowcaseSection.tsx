@@ -27,7 +27,7 @@ export function ShowcaseSection({onOpenCollections}: ShowcaseSectionProps) {
             src={ASSETS.stageHandEmpty}
             alt="Real human hand softly cupped upward over a circular mound of green woodland moss dotted with delicate white wildflowers"
             fallbackLabel=""
-            loading="lazy"
+            loading="eager"
             className="h-full w-full object-cover object-center brightness-[1.03] contrast-[1.03]"
           />
 

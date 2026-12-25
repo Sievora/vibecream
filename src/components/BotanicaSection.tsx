@@ -52,7 +52,7 @@ export function BotanicaSection({
                 src={ASSETS.stageBotanicaEmpty}
                 alt="Real rough-cut limestone slab holding sandalwood bark, fresh green woodland moss, and three glistening golden jojoba droplets"
                 fallbackLabel=""
-                loading="lazy"
+                loading="eager"
                 className="h-full w-full object-cover object-center brightness-[1.11] contrast-[1.05] saturate-[1.05]"
               />
 

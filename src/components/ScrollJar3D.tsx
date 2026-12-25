@@ -34,7 +34,7 @@ function getAnchor(name: string): AnchorInfo | null {
 }
 
 /**
- * Deterministic, zero-lag scroll-choreographed 3D Thornfield jar.
+ * Deterministic, zero-lag scroll-choreographed 3D iGow jar.
  *
  * Uses strict HOLD zones at all three real photographic stages so the jar:
  * 1) Stays 100% locked above the Hero mossy branch (lid closed)
@@ -69,6 +69,11 @@ export function ScrollJar3D() {
       }
     })();
 
+    const signalJarReady = () => {
+      (window as Window & {__igowJarReady?: boolean}).__igowJarReady = true;
+      window.dispatchEvent(new CustomEvent('igow:jar3d-ready'));
+    };
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -77,6 +82,7 @@ export function ScrollJar3D() {
         powerPreference: 'high-performance',
       });
     } catch {
+      signalJarReady();
       return;
     }
 
@@ -140,6 +146,8 @@ export function ScrollJar3D() {
     let frameId = 0;
     let renderBusy = false;
     let renderDirty = false;
+    let readySignaled = false;
+    let fontsLoaded = false;
 
     const smoothPtr = {x: 0, y: 0};
 
@@ -152,15 +160,19 @@ export function ScrollJar3D() {
       if (!hero || !botanica || !hand) return;
 
       // Exact unit scale from anchor width (jar outer diameter = 2.08 units)
-      const heroScale = Math.max(38, Math.min(126, hero.width * 0.48));
+      const heroScale = Math.max(42, Math.min(220, hero.width * 0.48));
       const botanicaScale = Math.max(36, Math.min(120, botanica.width * 0.48));
       const handScale = Math.max(32, Math.min(108, hand.width * 0.48));
 
-      // Gentle cursor micro-tilt
-      smoothPtr.x += (pointerRef.current.x - smoothPtr.x) * 0.14;
-      smoothPtr.y += (pointerRef.current.y - smoothPtr.y) * 0.14;
+      // Responsive cursor-tracking follow & 3D tilt (clearly turns & shifts toward pointer)
+      smoothPtr.x += (pointerRef.current.x - smoothPtr.x) * 0.18;
+      smoothPtr.y += (pointerRef.current.y - smoothPtr.y) * 0.18;
       const px = smoothPtr.x;
       const py = smoothPtr.y;
+
+      const ptrRotY = px * 0.42;
+      const ptrRotX = py * 0.22;
+      const ptrRotZ = -px * 0.06;
 
       // Compute exact world center Y so jar's bottom edge sits FLUSH on each anchor.bottomY
       const centerFromBottom = (anchor: AnchorInfo, scale: number, rotX: number) => {
@@ -168,20 +180,27 @@ export function ScrollJar3D() {
         return viewH / 2 - anchor.bottomY + (JAR_BOTTOM_LOCAL_Y - tiltDrop) * scale;
       };
 
-      const heroRotX = 0.08 + py * 0.03;
-      const botRotX = 0.2 + py * 0.025;
-      const handRotX = 0.18 + py * 0.02;
+      const heroShiftX = px * Math.min(34, heroScale * 0.28);
+      const heroShiftY = -py * Math.min(16, heroScale * 0.13);
+      const botShiftX = px * Math.min(26, botanicaScale * 0.22);
+      const botShiftY = -py * Math.min(12, botanicaScale * 0.1);
+      const handShiftX = px * Math.min(24, handScale * 0.22);
+      const handShiftY = -py * Math.min(12, handScale * 0.11);
 
-      const heroX = hero.cx - viewW / 2;
-      const heroY = centerFromBottom(hero, heroScale, heroRotX);
+      const heroRotX = 0.08 + ptrRotX;
+      const botRotX = 0.2 + ptrRotX * 0.9;
+      const handRotX = 0.18 + ptrRotX * 0.9;
 
-      const botX = botanica.cx - viewW / 2;
-      const botY = centerFromBottom(botanica, botanicaScale, botRotX);
+      const heroX = hero.cx - viewW / 2 + heroShiftX;
+      const heroY = centerFromBottom(hero, heroScale, 0.08) + heroShiftY;
 
-      const handX = hand.cx - viewW / 2;
-      const handY = centerFromBottom(hand, handScale, handRotX);
+      const botX = botanica.cx - viewW / 2 + botShiftX;
+      const botY = centerFromBottom(botanica, botanicaScale, 0.2) + botShiftY;
 
-      // Strict deterministic HOLD windows so the jar stays 100% GLUED when viewing each stage!
+      const handX = hand.cx - viewW / 2 + handShiftX;
+      const handY = centerFromBottom(hand, handScale, 0.18) + handShiftY;
+
+      // Strict deterministic HOLD windows so the jar stays anchored to each stage
       const scrollY = window.scrollY;
       const heroLeave = Math.max(24, hero.pageCenterY - viewH * 0.46);
       const botArrive = Math.max(heroLeave + 120, botanica.pageCenterY - viewH * 0.72);
@@ -192,8 +211,8 @@ export function ScrollJar3D() {
       let y = heroY;
       let scale = heroScale;
       let rotX = heroRotX;
-      let rotY = px * 0.07;
-      let rotZ = 0;
+      let rotY = ptrRotY;
+      let rotZ = ptrRotZ;
       let lidOpen = 0;
       let lidOpacity = 1;
       let shadowOffsetY = -0.18;
@@ -201,13 +220,13 @@ export function ScrollJar3D() {
       let shadowScale = 1.02;
 
       if (scrollY <= heroLeave) {
-        // ZONE A: Locked 1:1 above hero mossy branch
+        // ZONE A: Hero mossy branch
         x = heroX;
         y = heroY;
         scale = heroScale;
         rotX = heroRotX;
-        rotY = px * 0.07;
-        rotZ = 0;
+        rotY = ptrRotY;
+        rotZ = ptrRotZ;
         lidOpen = 0;
         lidOpacity = 1;
         shadowOffsetY = -0.18;
@@ -221,21 +240,21 @@ export function ScrollJar3D() {
         y = lerp(heroY, botY, t) + arc;
         scale = lerp(heroScale, botanicaScale, t);
         rotX = lerp(heroRotX, botRotX, t);
-        rotY = lerp(px * 0.07, -0.18 + px * 0.05, t) + Math.sin(t * Math.PI) * 0.62;
-        rotZ = Math.sin(t * Math.PI) * -0.05;
+        rotY = lerp(ptrRotY, -0.18 + ptrRotY * 0.9, t) + Math.sin(t * Math.PI) * 0.62;
+        rotZ = lerp(ptrRotZ, ptrRotZ * 0.85, t) + Math.sin(t * Math.PI) * -0.05;
         lidOpen = smoothstep((t - 0.25) / 0.55);
         lidOpacity = 1 - smoothstep((t - 0.45) / 0.38);
         shadowOffsetY = lerp(-0.18, 0.02, t);
         shadowOpacity = lerp(0.36, 0.58, t);
         shadowScale = lerp(1.02, 1.05, t);
       } else if (scrollY <= botLeave) {
-        // ZONE B: Locked 1:1 squarely on the limestone slab — ZERO drift!
+        // ZONE B: Limestone slab
         x = botX;
         y = botY;
         scale = botanicaScale;
         rotX = botRotX;
-        rotY = -0.18 + px * 0.05;
-        rotZ = 0;
+        rotY = -0.18 + ptrRotY * 0.9;
+        rotZ = ptrRotZ * 0.85;
         lidOpen = 1;
         lidOpacity = 0;
         shadowOffsetY = 0.02;
@@ -250,22 +269,22 @@ export function ScrollJar3D() {
         scale = lerp(botanicaScale, handScale, t);
         rotX = lerp(botRotX, handRotX, t) + Math.sin(t * Math.PI) * 0.08;
         rotY =
-          lerp(-0.18 + px * 0.05, 0.14 + px * 0.045, t) +
+          lerp(-0.18 + ptrRotY * 0.9, 0.14 + ptrRotY * 0.88, t) +
           Math.sin(t * Math.PI) * Math.PI * 0.68;
-        rotZ = Math.sin(t * Math.PI) * 0.05;
+        rotZ = lerp(ptrRotZ * 0.85, -0.02 + ptrRotZ * 0.8, t) + Math.sin(t * Math.PI) * 0.05;
         lidOpen = 1;
         lidOpacity = 0;
         shadowOffsetY = lerp(0.02, 0.03, t);
         shadowOpacity = lerp(0.58, 0.5, t);
         shadowScale = lerp(1.05, 0.94, t);
       } else {
-        // ZONE C: Locked 1:1 squarely inside the cupped palm hollow — ZERO drift!
+        // ZONE C: Cupped palm hollow
         x = handX;
         y = handY;
         scale = handScale;
         rotX = handRotX;
-        rotY = 0.14 + px * 0.045;
-        rotZ = -0.02;
+        rotY = 0.14 + ptrRotY * 0.88;
+        rotZ = -0.02 + ptrRotZ * 0.8;
         lidOpen = 1;
         lidOpacity = 0;
         shadowOffsetY = 0.03;
@@ -287,11 +306,16 @@ export function ScrollJar3D() {
         }
       });
 
+      jar.shadowMesh.position.x = -px * 0.14;
       jar.shadowMesh.position.y = -0.68 + shadowOffsetY;
       jar.shadowMesh.scale.set(shadowScale, 1, shadowScale);
       jar.shadowMaterial.opacity = shadowOpacity;
 
       renderer.render(scene, camera);
+      if (fontsLoaded && !readySignaled) {
+        readySignaled = true;
+        signalJarReady();
+      }
     };
 
     function afterDraw(cb: () => void) {
@@ -384,8 +408,19 @@ export function ScrollJar3D() {
     const settle1 = window.setTimeout(requestRender, 180);
     const settle2 = window.setTimeout(requestRender, 650);
 
+    // Repaint the 3D jar label once webfonts finish loading, then mark 3D scene ready
+    const readyFonts =
+      'fonts' in document ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+    void readyFonts.then(() => {
+      if (disposed) return;
+      fontsLoaded = true;
+      jar.refreshLabel();
+      requestRender();
+    });
+
     return () => {
       disposed = true;
+      delete (window as Window & {__igowJarReady?: boolean}).__igowJarReady;
       window.clearTimeout(settle1);
       window.clearTimeout(settle2);
       cancelAnimationFrame(frameId);

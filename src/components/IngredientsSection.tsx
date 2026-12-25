@@ -53,7 +53,7 @@ export function IngredientsSection({
                 src={ingredient.image}
                 alt={`${ingredient.name} botanical macro photograph`}
                 fallbackLabel={ingredient.name}
-                loading="lazy"
+                loading="eager"
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
               />
 

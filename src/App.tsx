@@ -14,6 +14,7 @@ import {Header} from './components/Header';
 import {HeroSection} from './components/HeroSection';
 import {IngredientModal} from './components/IngredientModal';
 import {IngredientsSection} from './components/IngredientsSection';
+import {Preloader} from './components/Preloader';
 import {ScrollJar3D} from './components/ScrollJar3D';
 import {ShowcaseSection} from './components/ShowcaseSection';
 import {
@@ -144,7 +145,9 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-[#eeefe9] text-[#141512]">
-      {/* Fixed 3D Thornfield jar gliding across hero, botanica slab, and hand stages */}
+      <Preloader />
+
+      {/* Fixed 3D iGow jar gliding across hero, botanica slab, and hand stages */}
       <ScrollJar3D />
 
       <Header

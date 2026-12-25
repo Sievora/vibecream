@@ -1,4 +1,4 @@
-import {useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {ArrowRight, Check, Globe, Instagram, Play} from 'lucide-react';
 import {ASSETS, INGREDIENTS, type Ingredient} from '../data/thornfield';
 import {SafeImage} from './SafeImage';
@@ -20,6 +20,8 @@ export function Footer({
 }: FooterProps) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const [shaking, setShaking] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
   const [subscribed, setSubscribed] = useState(() => {
     try {
       return localStorage.getItem('thornfield_newsletter') === 'true';
@@ -28,14 +30,30 @@ export function Footer({
     }
   });
 
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
   const handleSubscribe = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setError('Please enter a valid email address.');
+      setError(
+        !trimmed ? 'Email address is required.' : 'Please enter a valid email address.',
+      );
+      setShaking(false);
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+      requestAnimationFrame(() => {
+        setShaking(true);
+        shakeTimerRef.current = window.setTimeout(() => setShaking(false), 450);
+      });
+      document.getElementById('newsletter-email')?.focus();
       return;
     }
     setError('');
+    setShaking(false);
     setSubscribed(true);
     setEmail('');
     try {
@@ -43,7 +61,7 @@ export function Footer({
     } catch {
       // ignore storage errors
     }
-    onNotify('Thank you for joining the Thornfield journal.');
+    onNotify('Thank you for joining the iGow journal.');
   };
 
   const scrollTo = (selector: string) => {
@@ -68,7 +86,7 @@ export function Footer({
               href="#top"
               className="font-display text-[36px] font-bold tracking-[-0.04em] text-[#141512] md:text-[42px]"
             >
-              Thornfield
+              iGow
             </a>
 
             <form
@@ -83,14 +101,21 @@ export function Footer({
                 <input
                   id="newsletter-email"
                   type="email"
+                  required
+                  aria-invalid={Boolean(error)}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     if (error) setError('');
+                    if (shaking) setShaking(false);
                   }}
                   placeholder={subscribed ? 'you are subscribed' : 'type your email'}
                   disabled={subscribed}
-                  className="h-11 w-full rounded-[6px] bg-[#e2e3de] pl-4 pr-11 text-[14px] text-[#141512] placeholder:text-[#5d6257] transition-colors focus:bg-[#dadcd6] focus:outline-2 focus:outline-[#256b1c] disabled:opacity-70"
+                  className={`h-11 w-full rounded-[6px] border pl-4 pr-11 text-[14px] text-[#141512] placeholder:text-[#5d6257] transition-colors focus:outline-none disabled:opacity-70 ${
+                    error
+                      ? 'border-[#c62828] bg-[#fff8f8] ring-2 ring-[#c62828]/18 focus:border-[#c62828]'
+                      : 'border-transparent bg-[#e2e3de] focus:bg-[#dadcd6] focus:border-[#256b1c]'
+                  } ${shaking ? 'animate-input-shake' : ''}`}
                 />
                 <button
                   type="submit"
@@ -119,9 +144,9 @@ export function Footer({
             {/* Three soft sage-green rounded-square social buttons matching screenshot */}
             <div className="mt-7 flex items-center gap-2.5">
               {[
-                {label: 'Thornfield on Web Journal', icon: Globe, note: 'Field notes opened in journal view.'},
-                {label: 'Thornfield on Instagram', icon: Instagram, note: '@thornfieldbotanicals copied to view.'},
-                {label: 'Thornfield Film Archive', icon: Play, note: 'Harvest short films coming this season.'},
+                {label: 'iGow on Web Journal', icon: Globe, note: 'Field notes opened in journal view.'},
+                {label: 'iGow on Instagram', icon: Instagram, note: '@igowbotanicals copied to view.'},
+                {label: 'iGow Film Archive', icon: Play, note: 'Harvest short films coming this season.'},
               ].map(({label, icon: Icon, note}) => (
                 <button
                   key={label}
@@ -136,7 +161,7 @@ export function Footer({
             </div>
 
             <p className="mt-4 text-[12px] text-[#4b4f46]">
-              &copy; 2026 Thornfield Botanicals. Rooted in nature, formulated for skin.
+              &copy; 2026 iGow. Rooted in nature, formulated for skin.
             </p>
           </div>
 
@@ -301,7 +326,7 @@ export function Footer({
           src={ASSETS.footerMossHorizon}
           alt="Fresh woodland moss, fern fronds, and tiny white wildflowers along a dark branch"
           fallbackLabel=""
-          loading="lazy"
+          loading="eager"
           className="h-[120px] w-full object-cover object-top sm:h-[155px] md:h-[185px] lg:h-[210px]"
         />
         <div

@@ -7,14 +7,13 @@ export interface JarModelHandle {
   lidMaterials: THREE.Material[];
   shadowMesh: THREE.Mesh;
   shadowMaterial: THREE.MeshBasicMaterial;
+  refreshLabel: () => void;
   dispose: () => void;
 }
 
-function createLabelTexture(maxAnisotropy: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 512;
+function drawLabelCanvas(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // Warm butter-cream translucent wrap-around paper matching reference jar
   const bgGrad = ctx.createLinearGradient(0, 0, 2048, 0);
@@ -54,8 +53,8 @@ function createLabelTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillText('Santal & Moss', 1024, 148);
 
   ctx.fillStyle = '#090a08';
-  ctx.font = '700 134px "Plus Jakarta Sans", -apple-system, sans-serif';
-  ctx.fillText('Thornfield', 1024, 266);
+  ctx.font = '700 156px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('iGow', 1024, 266);
 
   ctx.fillStyle = '#1b1d18';
   ctx.font = '500 42px "Plus Jakarta Sans", "DM Sans", -apple-system, sans-serif';
@@ -86,13 +85,29 @@ function createLabelTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillRect(0, 0, canvas.width, 4);
   ctx.fillStyle = 'rgba(90, 86, 70, 0.16)';
   ctx.fillRect(0, 508, canvas.width, 4);
+}
+
+function createLabelTexture(maxAnisotropy: number): {
+  texture: THREE.CanvasTexture;
+  refresh: () => void;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 512;
+  drawLabelCanvas(canvas);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = maxAnisotropy;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
-  return texture;
+  return {
+    texture,
+    refresh: () => {
+      drawLabelCanvas(canvas);
+      texture.needsUpdate = true;
+    },
+  };
 }
 
 function createCreamSwirlTexture(maxAnisotropy: number): {
@@ -114,9 +129,9 @@ function createCreamSwirlTexture(maxAnisotropy: number): {
   const cy = size / 2;
 
   const baseGrad = cCtx.createRadialGradient(cx, cy, 8, cx, cy, size * 0.52);
-  baseGrad.addColorStop(0, '#fbf8ee');
-  baseGrad.addColorStop(0.45, '#f2ecda');
-  baseGrad.addColorStop(1, '#dfd8c0');
+  baseGrad.addColorStop(0, '#f7f4ea');
+  baseGrad.addColorStop(0.45, '#eee8d6');
+  baseGrad.addColorStop(1, '#dbd4bc');
   cCtx.fillStyle = baseGrad;
   cCtx.fillRect(0, 0, size, size);
 
@@ -206,7 +221,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Builds a composite multi-part 3D Thornfield Body Cream glass jar
+ * Builds a composite multi-part 3D iGow Body Cream glass jar
  * with heavy flint base, inner cream swirl, wrap-around label, neck threads,
  * detachable matte grey screw lid, and grounded radial contact shadow.
  */
@@ -324,7 +339,7 @@ export function createJarModel(
   const creamCoreGeo = trackGeo(new THREE.CylinderGeometry(jarRadius - 0.105, jarRadius - 0.115, 0.72, 64));
   const creamCoreMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#e3dab7'),
+      color: new THREE.Color('#e0d7b4'),
       roughness: 0.68,
       metalness: 0.0,
     }),
@@ -376,9 +391,10 @@ export function createJarModel(
   swirlMesh.renderOrder = 2;
   bodyGroup.add(swirlMesh);
 
-  // 5. Wrap-Around Label (high-res canvas texture with crisp "Thornfield" copy)
-  const labelTex = trackTex(createLabelTexture(maxAnisotropy));
-  // Rotate cylinder so u=0.5 ("Thornfield") faces +Z camera directly
+  // 5. Wrap-Around Label (high-res canvas texture with crisp "iGow" copy)
+  const labelHandle = createLabelTexture(maxAnisotropy);
+  const labelTex = trackTex(labelHandle.texture);
+  // Rotate cylinder so u=0.5 ("iGow") faces +Z camera directly
   const labelGeo = trackGeo(
     new THREE.CylinderGeometry(jarRadius - 0.018, jarRadius - 0.018, 0.68, 64, 1, true),
   );
@@ -457,10 +473,10 @@ export function createJarModel(
   const lidGeo = trackGeo(new THREE.LatheGeometry(lidPoints, 64));
   const lidMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#8e9499'),
-      roughness: 0.66,
+      color: new THREE.Color('#141514'),
+      roughness: 0.52,
       roughnessMap: lidRoughTex,
-      metalness: 0.05,
+      metalness: 0.08,
       transparent: true,
       opacity: 1,
     }),
@@ -471,16 +487,16 @@ export function createJarModel(
   lidMesh.renderOrder = 6;
   lidGroup.add(lidMesh);
 
-  // Dark seam shadow collar right beneath the matte grey cap
+  // Dark seam shadow collar right beneath the cap
   const collarGeo = trackGeo(new THREE.TorusGeometry(jarRadius - 0.02, 0.022, 12, 64));
   collarGeo.rotateX(Math.PI / 2);
   const collarMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#2d3235'),
+      color: new THREE.Color('#080908'),
       roughness: 0.58,
       metalness: 0.08,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.88,
     }),
   );
   const collarMesh = new THREE.Mesh(collarGeo, collarMat);
@@ -528,6 +544,7 @@ export function createJarModel(
     lidMaterials: [lidMat, collarMat, linerMat],
     shadowMesh,
     shadowMaterial,
+    refreshLabel: labelHandle.refresh,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

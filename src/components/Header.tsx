@@ -71,7 +71,7 @@ export function Header({
             onClick={() => setMobileOpen(false)}
             className="font-display text-[19px] font-bold tracking-[-0.03em] text-[#141512] whitespace-nowrap shrink-0 transition-opacity duration-200 hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#256b1c]"
           >
-            Thornfield
+            iGow
           </a>
 
           {/* Zone 2: Clean single-line navigation links */}

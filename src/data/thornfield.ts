@@ -196,7 +196,7 @@ export const PRODUCTS: Product[] = [
     ],
     volumeNote: 'Uses 78% less glass & zero secondary lid',
     description:
-      'Replenish your original Thornfield glass vessel with fresh cold-poured Santal & Moss Body Cream. Twist out the empty inner pod and return it via our prepaid post mailer.',
+      'Replenish your original iGow glass vessel with fresh cold-poured Santal & Moss Body Cream. Twist out the empty inner pod and return it via our prepaid post mailer.',
     keyNotes: 'Santal · Wild Moss · Cold-Pressed Jojoba',
     image: ASSETS.heroMossJar,
     inStock: true,
@@ -217,7 +217,7 @@ export const INFO_ARTICLES: Record<string, InfoArticle> = {
       },
       {
         heading: '02. Matching native lipids',
-        body: 'Instead of synthetic silicones that create temporary slipperiness, our golden jojoba wax esters mirror the weight of human sebum. That is why Thornfield feels substantial on the fingers yet leaves linen untouched minutes later.',
+        body: 'Instead of synthetic silicones that create temporary slipperiness, our golden jojoba wax esters mirror the weight of human sebum. That is why iGow feels substantial on the fingers yet leaves linen untouched minutes later.',
       },
       {
         heading: '03. Aged aromatics over sharp perfume',
@@ -281,7 +281,7 @@ export const INFO_ARTICLES: Record<string, InfoArticle> = {
     kicker: 'Support',
     title: 'Stockists & Apothecaries',
     summary:
-      'Experience the texture and quiet wood-moss scent of Thornfield in person at our partner spaces.',
+      'Experience the texture and quiet wood-moss scent of iGow in person at our partner spaces.',
     sections: [
       {
         heading: 'North America',
