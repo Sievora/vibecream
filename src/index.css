@@ -29,6 +29,28 @@
   button, a {
     cursor: pointer;
   }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled),
+    a[href],
+    [role="button"] {
+      transition:
+        box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+        outline-color 180ms ease,
+        filter 180ms ease;
+    }
+
+    button:not(:disabled):hover,
+    a[href]:hover,
+    [role="button"]:hover {
+      outline: 2px solid rgba(37, 107, 28, 0.42);
+      outline-offset: 4px;
+      box-shadow:
+        0 0 0 7px rgba(155, 201, 103, 0.14),
+        0 10px 24px rgba(20, 21, 18, 0.12);
+      filter: brightness(1.015);
+    }
+  }
 }
 
 /* Smooth organic motion inspired by the hero video reveal */
